@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>محاسبه سود سپرده روزشمار</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-icon">📊</div>
+        <div>
+          <h1>سود سپرده</h1>
+          <span>روزشمار · ۱۳۹۰ تا ۱۴۰۶</span>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-tab="dashboard">
+          <span class="nav-icon">🏠</span> داشبورد
+        </button>
+        <button class="nav-item" data-tab="transactions">
+          <span class="nav-icon">💰</span> تراکنش‌ها
+        </button>
+        <button class="nav-item" data-tab="rates">
+          <span class="nav-icon">📈</span> نرخ سود
+        </button>
+        <button class="nav-item" data-tab="table">
+          <span class="nav-icon">📋</span> جدول کامل
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <span class="nav-icon">⚙️</span> تنظیمات
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <button class="btn btn-outline btn-sm" id="btn-export">خروجی اکسل</button>
+        <button class="btn btn-ghost btn-sm" id="btn-reset">پاک‌سازی</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="منو">☰</button>
+        <div class="topbar-title">
+          <h2 id="page-title">داشبورد</h2>
+          <p id="page-subtitle">خلاصه وضعیت سپرده</p>
+        </div>
+        <div class="topbar-actions">
+          <div class="account-badge">
+            <input type="text" id="account-name" placeholder="نام حساب..." />
+          </div>
+        </div>
+      </header>
+
+      <!-- Dashboard Tab -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="cards-grid">
+          <div class="card stat-card">
+            <div class="stat-icon balance">💵</div>
+            <div class="stat-body">
+              <span class="stat-label">مانده نهایی</span>
+              <strong class="stat-value" id="stat-balance">۰</strong>
+              <span class="stat-unit">ریال</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon interest">✨</div>
+            <div class="stat-body">
+              <span class="stat-label">جمع کل سود</span>
+              <strong class="stat-value" id="stat-interest">۰</strong>
+              <span class="stat-unit">ریال</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon deposit">⬇️</div>
+            <div class="stat-body">
+              <span class="stat-label">جمع واریزها</span>
+              <strong class="stat-value" id="stat-deposits">۰</strong>
+              <span class="stat-unit">ریال</span>
+            </div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-icon withdraw">⬆️</div>
+            <div class="stat-body">
+              <span class="stat-label">جمع برداشت‌ها</span>
+              <strong class="stat-value" id="stat-withdrawals">۰</strong>
+              <span class="stat-unit">ریال</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3>روند مانده</h3>
+              <select id="chart-range" class="select-sm">
+                <option value="all">کل دوره</option>
+                <option value="5">۵ سال اخیر</option>
+                <option value="2">۲ سال اخیر</option>
+                <option value="1">۱ سال اخیر</option>
+              </select>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="balance-chart"></canvas>
+            </div>
+          </div>
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3>سود ماهانه</h3>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="interest-chart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>آخرین تراکنش‌ها</h3>
+            <button class="btn btn-ghost btn-sm" data-goto="transactions">مشاهده همه</button>
+          </div>
+          <div class="table-wrap" id="recent-tx-table"></div>
+        </div>
+      </section>
+
+      <!-- Transactions Tab -->
+      <section class="tab-panel" id="tab-transactions">
+        <div class="card">
+          <div class="card-header">
+            <h3>افزودن تراکنش</h3>
+          </div>
+          <form id="tx-form" class="form-grid">
+            <div class="form-group">
+              <label>سال</label>
+              <select id="tx-year" required></select>
+            </div>
+            <div class="form-group">
+              <label>ماه</label>
+              <select id="tx-month" required></select>
+            </div>
+            <div class="form-group">
+              <label>نوع</label>
+              <select id="tx-type">
+                <option value="deposit">واریز</option>
+                <option value="withdraw">برداشت</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>مبلغ (ریال)</label>
+              <input type="text" id="tx-amount" inputmode="numeric" placeholder="مثلاً ۱۰۰۰۰۰۰۰۰" required />
+            </div>
+            <div class="form-group full">
+              <label>شرح (اختیاری)</label>
+              <input type="text" id="tx-desc" placeholder="مثلاً واریز اولیه / برداشت سهام" />
+            </div>
+            <div class="form-actions full">
+              <button type="submit" class="btn btn-primary">ثبت تراکنش</button>
+              <button type="button" class="btn btn-ghost" id="tx-clear">پاک کردن فرم</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>لیست تراکنش‌ها</h3>
+            <input type="search" id="tx-search" class="search-input" placeholder="جستجو..." />
+          </div>
+          <div class="table-wrap" id="tx-list-table"></div>
+        </div>
+      </section>
+
+      <!-- Rates Tab -->
+      <section class="tab-panel" id="tab-rates">
+        <div class="card">
+          <div class="card-header">
+            <h3>ثبت / تغییر نرخ سود</h3>
+          </div>
+          <form id="rate-form" class="form-grid">
+            <div class="form-group">
+              <label>از سال</label>
+              <select id="rate-year" required></select>
+            </div>
+            <div class="form-group">
+              <label>از ماه</label>
+              <select id="rate-month" required></select>
+            </div>
+            <div class="form-group">
+              <label>نرخ</label>
+              <input type="number" id="rate-value" step="0.01" min="0" placeholder="مثلاً ۱.۷۵ یا ۲۱" required />
+            </div>
+            <div class="form-group">
+              <label>نوع نرخ</label>
+              <select id="rate-type">
+                <option value="monthly">ماهانه</option>
+                <option value="annual">سالانه</option>
+              </select>
+            </div>
+            <div class="form-actions full">
+              <button type="submit" class="btn btn-primary">اعمال نرخ</button>
+              <p class="hint">نرخ از این ماه به بعد اعمال می‌شود تا نرخ بعدی ثبت شود.</p>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>تاریخچه نرخ‌ها</h3>
+          </div>
+          <div class="table-wrap" id="rates-table"></div>
+        </div>
+      </section>
+
+      <!-- Full Table Tab -->
+      <section class="tab-panel" id="tab-table">
+        <div class="card">
+          <div class="card-header">
+            <h3>جدول ماه‌به‌ماه</h3>
+            <div class="header-filters">
+              <select id="table-year-filter" class="select-sm">
+                <option value="all">همه سال‌ها</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="btn-export-table">دانلود اکسل</button>
+            </div>
+          </div>
+          <div class="table-wrap tall" id="full-table"></div>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="card">
+          <div class="card-header"><h3>تنظیمات</h3></div>
+          <div class="settings-list">
+            <div class="setting-row">
+              <div>
+                <strong>ذخیره خودکار</strong>
+                <p>داده‌ها در مرورگر شما ذخیره می‌شوند</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="auto-save" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>تم تیره</strong>
+                <p>تغییر ظاهر به حالت تاریک</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="dark-mode" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>خروجی پشتیبان (JSON)</strong>
+                <p>دانلود کل داده‌ها برای انتقال</p>
+              </div>
+              <button class="btn btn-outline btn-sm" id="btn-export-json">دانلود</button>
+            </div>
+            <div class="setting-row">
+              <div>
+                <strong>بازیابی از فایل</strong>
+                <p>بارگذاری فایل JSON پشتیبان</p>
+              </div>
+              <label class="btn btn-outline btn-sm file-btn">
+                انتخاب فایل
+                <input type="file" id="btn-import-json" accept=".json" hidden />
+              </label>
+            </div>
+            <div class="setting-row danger">
+              <div>
+                <strong>پاک‌سازی همه داده‌ها</strong>
+                <p>این عمل قابل بازگشت نیست</p>
+              </div>
+              <button class="btn btn-danger btn-sm" id="btn-reset-all">پاک کردن</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>درباره</h3></div>
+          <div class="about-box">
+            <p><strong>فرمول سود روزشمار:</strong></p>
+            <code>سود = (مانده × تعداد روز × نرخ سالانه) ÷ ۳۶۵۰۰</code>
+            <p>نرخ ماهانه × ۱۲ = نرخ سالانه</p>
+            <p>بازه: فروردین ۱۳۹۰ تا اسفند ۱۴۰۶ · سال‌های کبیسه: ۱۳۹۱، ۱۳۹۵، ۱۳۹۹، ۱۴۰۳</p>
+            <p class="muted">داده‌ها فقط روی دستگاه شما ذخیره می‌شوند و به سرور ارسال نمی‌شوند.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Confirm Modal -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box">
+      <h3 id="modal-title">تأیید</h3>
+      <p id="modal-msg"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="modal-cancel">انصراف</button>
+        <button class="btn btn-danger" id="modal-ok">تأیید</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
